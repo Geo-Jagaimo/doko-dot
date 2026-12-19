@@ -1,2 +1,3 @@
 # doko-dot
-A terminal-based geography quiz game. Guess the Japanese prefecture, dot by dot.
+
+Guess the Japanese prefecture from its silhouette as it appears in your terminal, row by row.
