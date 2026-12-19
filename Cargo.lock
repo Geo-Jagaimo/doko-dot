@@ -167,6 +167,7 @@ name = "doko-dot"
 version = "0.0.1"
 dependencies = [
  "clione",
+ "crossterm",
 ]
 
 [[package]]

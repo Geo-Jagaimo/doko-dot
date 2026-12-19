@@ -2,6 +2,7 @@
 name = "doko-dot"
 version = "0.0.1"
 edition = "2024"
+rust-version = "1.100"
 description = "Guess the Japanese prefecture from its silhouette as it appears in your terminal, row by row."
 readme = "README.md"
 keywords = ["japan", "prefecture", "quiz", "geography", "tui"]
@@ -9,3 +10,4 @@ categories = ["games", "command-line-utilities"]
 
 [dependencies]
 clione = "0.1.19"
+crossterm = { version = "0.29", default-features = false }
