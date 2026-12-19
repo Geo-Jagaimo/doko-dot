@@ -1,0 +1,177 @@
+use std::time::Duration;
+
+use clione::prelude::*;
+use clione::{DefaultRenderPlugin, clione_core::CorePlugins};
+use doko_dot::quiz::Outcome;
+use doko_dot::{CONTENT_SIZE, DokoDotPlugin, Quiz, Screen};
+
+const SEED: u64 = 2026;
+
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugins(CorePlugins)
+        .add_plugins(DefaultRenderPlugin {
+            output_frame_size: CONTENT_SIZE,
+        })
+        .add_plugins(InputPlugin)
+        .add_plugins(DokoDotPlugin {
+            screen: CONTENT_SIZE,
+            seed: SEED,
+        });
+    tick(&mut app, 0.0);
+    app
+}
+
+fn tick(app: &mut App, seconds: f32) {
+    app.update_with_delta(Duration::from_secs_f32(seconds));
+}
+
+fn press(app: &mut App, key: Key) {
+    for state in [ButtonState::Pressed, ButtonState::Released] {
+        app.world_mut()
+            .send_message(InputEvent::Keyboard(KeyboardEvent {
+                key,
+                key_code: None,
+                modifiers: KeyboardModifiers::default(),
+                state,
+            }));
+        tick(app, 0.0);
+    }
+}
+
+fn screen_text(app: &App) -> String {
+    let frame = &app.world().resource::<OutputFrame>().unwrap().frame;
+    let mut text = String::new();
+    let mut row = 0;
+    for (point, cell) in frame.iter() {
+        if point.y != row {
+            text.push('\n');
+            row = point.y;
+        }
+        text.push(cell.glyph.unwrap_or(' '));
+    }
+    text
+}
+
+fn screen(app: &App) -> Screen {
+    *app.world().resource::<State<Screen>>().unwrap().get()
+}
+
+fn quiz(app: &App) -> &Quiz {
+    app.world().resource::<Quiz>().unwrap()
+}
+
+fn key_for(app: &App, correct: bool) -> Key {
+    let round = quiz(app).round().unwrap();
+    let index = round
+        .choices()
+        .iter()
+        .position(|choice| (*choice == round.answer()) == correct)
+        .unwrap();
+    Key::Char(char::from(b'1' + index as u8))
+}
+
+// game.rs の LAND と LAND_MISSED の色で塗られたセルを数える
+fn painted_cells(app: &App) -> usize {
+    let frame = &app.world().resource::<OutputFrame>().unwrap().frame;
+    frame
+        .iter()
+        .filter(|(_, cell)| {
+            matches!(
+                cell.background,
+                Color::Rgb {
+                    r: 110,
+                    g: 190,
+                    b: 120
+                } | Color::Rgb {
+                    r: 230,
+                    g: 170,
+                    b: 80
+                }
+            )
+        })
+        .count()
+}
+
+fn start(app: &mut App) {
+    press(app, Key::Enter);
+    tick(app, 0.0);
+    assert_eq!(screen(app), Screen::Playing);
+    assert!(quiz(app).round().is_some());
+}
+
+#[test]
+fn title_screen_explains_how_to_start() {
+    let app = app();
+    assert_eq!(screen(&app), Screen::Title);
+    let text = screen_text(&app);
+    assert!(text.contains("Press Enter to start"), "{text}");
+    assert!(text.contains("CC BY 4.0"));
+}
+
+#[test]
+fn the_shape_appears_from_the_top_over_60_seconds() {
+    let mut app = app();
+    start(&mut app);
+    let round = quiz(&app).round().unwrap();
+    let land = quiz(&app).prefectures()[round.answer()].shape.land_count();
+    assert_eq!(painted_cells(&app), 0);
+
+    tick(&mut app, 30.0);
+    let half = painted_cells(&app);
+    assert_eq!(half, land / 2);
+    assert!(screen_text(&app).contains("Time 30 s"));
+
+    tick(&mut app, 30.0);
+    tick(&mut app, 0.0);
+    assert_eq!(screen(&app), Screen::Result);
+    assert_eq!(painted_cells(&app), land);
+    assert!(screen_text(&app).contains("Time up."));
+}
+
+#[test]
+fn a_correct_answer_scores_the_seconds_left() {
+    let mut app = app();
+    start(&mut app);
+    tick(&mut app, 12.5);
+    let key = key_for(&app, true);
+    press(&mut app, key);
+    assert_eq!(screen(&app), Screen::Result);
+    assert_eq!(
+        quiz(&app).round().unwrap().outcome(),
+        Some(Outcome::Correct { score: 48 })
+    );
+    let text = screen_text(&app);
+    assert!(text.contains("Correct!"), "{text}");
+    assert!(text.contains("Score: 48"));
+}
+
+#[test]
+fn a_wrong_answer_shows_the_correct_name_and_back_to_title() {
+    let mut app = app();
+    start(&mut app);
+    let answer = {
+        let quiz = quiz(&app);
+        quiz.prefectures()[quiz.round().unwrap().answer()]
+            .name_en
+            .clone()
+    };
+    let key = key_for(&app, false);
+    press(&mut app, key);
+    let text = screen_text(&app);
+    assert!(text.contains("Wrong."), "{text}");
+    assert!(text.contains(&format!("It was {answer}.")));
+    assert!(text.contains("<- answer"));
+
+    press(&mut app, Key::Enter);
+    tick(&mut app, 0.0);
+    assert_eq!(screen(&app), Screen::Title);
+    assert!(quiz(&app).round().is_none());
+}
+
+#[test]
+fn q_quits() {
+    let mut app = app();
+    press(&mut app, Key::Char('q'));
+    assert!(app.world().resource::<AppExit>().unwrap().is_requested());
+}
