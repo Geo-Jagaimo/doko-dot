@@ -19,11 +19,9 @@ cargo run --release
 
 ## Controls
 
-| Key | Action |
-| --- | --- |
-| Enter | Start / back to the title |
-| 1–4 | Answer |
-| q / Esc | Quit |
+- `Enter`: start / back to the title
+- `1`–`4`: answer
+- `q` / `Esc`: quit
 
 ---
 
