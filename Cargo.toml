@@ -1,6 +1,6 @@
 [package]
 name = "doko-dot"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "Guess the Japanese prefecture from its silhouette as it appears in your terminal, row by row."
