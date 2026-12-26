@@ -1,5 +1,9 @@
 use std::fmt;
 
+// QGIS で書き出した形の上限（横 30 × 縦 15）と合わせる
+pub(crate) const SHAPE_COLS: usize = 30;
+pub(crate) const SHAPE_ROWS: usize = 15;
+
 const PREFECTURES_CSV: &str = include_str!("../data/prefectures.csv");
 
 // include_str! にはリテラルしか渡せないので、コードの一覧からパスを組み立てる
@@ -32,7 +36,13 @@ impl Shape {
         if width == 0 {
             return Err(DataError::new("形が空です"));
         }
-        let mut land = Vec::with_capacity(width * rows.len());
+        let height = rows.len();
+        if width > SHAPE_COLS || height > SHAPE_ROWS {
+            return Err(DataError::new(format!(
+                "地図のサイズ（{width}×{height}）が上限（{SHAPE_COLS}×{SHAPE_ROWS}）を超えています"
+            )));
+        }
+        let mut land = Vec::with_capacity(width * height);
         for row in &rows {
             if row.chars().count() != width {
                 return Err(DataError::new("行の長さがそろっていません"));
@@ -50,7 +60,7 @@ impl Shape {
         }
         Ok(Self {
             width,
-            height: rows.len(),
+            height,
             land,
         })
     }
@@ -151,6 +161,20 @@ mod tests {
             assert!(prefecture.shape.width() <= 30);
             assert!(prefecture.shape.height() <= 15);
             assert!(prefecture.shape.land_count() > 0);
+        }
+    }
+
+    #[test]
+    fn a_shape_can_fill_the_entire_frame() {
+        let shape = Shape::parse(&format!("{}\n", "#".repeat(30)).repeat(15)).unwrap();
+        assert_eq!(shape.land_count(), 450);
+        assert_eq!(shape.land_cells().last(), Some(&(29, 14)));
+    }
+
+    #[test]
+    fn shapes_exceeding_either_frame_dimension_are_rejected() {
+        for text in ["#".repeat(31), "#\n".repeat(16)] {
+            assert!(Shape::parse(&text).is_err());
         }
     }
 

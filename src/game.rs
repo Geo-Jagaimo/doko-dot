@@ -1,15 +1,11 @@
 use clione::clione_render::Camera;
 use clione::prelude::*;
 
-use crate::data::{self, Prefecture};
+use crate::data::{self, Prefecture, SHAPE_COLS, SHAPE_ROWS};
 use crate::quiz::{Outcome, Round};
 use crate::rng::Rng;
 
 pub const CONTENT_SIZE: Size = Size::new(66, 22);
-
-// QGIS で書き出した形の上限（横 30 × 縦 15）と合わせる
-const SHAPE_COLS: usize = 30;
-const SHAPE_ROWS: usize = 15;
 
 const FRAME_AT: (i32, i32) = (0, 2);
 const PANEL_COL: i32 = 35;
