@@ -191,6 +191,13 @@ fn a_wrong_answer_shows_the_correct_name_and_back_to_title() {
     press(&mut app, key);
     let text = screen_text(&app);
     assert!(text.contains("Wrong."), "{text}");
+    let frame = &app.world().resource::<OutputFrame>().unwrap().frame;
+    assert!(frame.iter().any(|(_, cell)| cell.background
+        == Color::Rgb {
+            r: 230,
+            g: 170,
+            b: 80
+        }));
     assert!(text.contains(&format!("It was {answer}.")));
     assert!(text.contains("<- answer"));
 
@@ -198,6 +205,7 @@ fn a_wrong_answer_shows_the_correct_name_and_back_to_title() {
     tick(&mut app, 0.0);
     assert_eq!(screen(&app), Screen::Title);
     assert!(quiz(&app).round().is_none());
+    assert_eq!(painted_cells(&app), 0);
 }
 
 #[test]

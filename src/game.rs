@@ -375,6 +375,8 @@ fn round_lines(quiz: &Quiz, round: &Round) -> Lines {
 }
 
 fn shape_cells(prefecture: &Prefecture, round: &Round) -> Vec<Cell> {
+    #[cfg(test)]
+    tests::SHAPE_BUILDS.set(tests::SHAPE_BUILDS.get() + 1);
     let shape = &prefecture.shape;
     let offset_x = (SHAPE_COLS - shape.width()) / 2;
     let offset_y = (SHAPE_ROWS - shape.height()) / 2;
@@ -447,4 +449,36 @@ fn set_text(world: &mut World, entity: Entity, text: &str, color: Color) {
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::Rgb { r, g, b }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    thread_local! {
+        pub(super) static SHAPE_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn unchanged_frames_reuse_the_silhouette() {
+        let mut app = App::new();
+        app.add_plugins(clione::clione_core::CorePlugins)
+            .add_plugins(DokoDotPlugin {
+                screen: CONTENT_SIZE,
+                seed: 2026,
+            });
+        app.update_with_delta(Duration::ZERO);
+        app.world_mut()
+            .resource_mut::<State<Screen>>()
+            .unwrap()
+            .set(Screen::Playing);
+
+        SHAPE_BUILDS.set(0);
+        for (seconds, builds) in [(0, 1), (30, 2), (30, 3)] {
+            app.update_with_delta(Duration::from_secs(seconds));
+            app.update_with_delta(Duration::ZERO);
+            assert_eq!(SHAPE_BUILDS.get(), builds);
+        }
+    }
 }
