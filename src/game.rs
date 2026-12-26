@@ -173,7 +173,8 @@ fn play(world: &mut SystemContext<'_>) {
     }
     let delta = world
         .resource::<Time>()
-        .map_or(0.0, |time| time.delta().as_secs_f32());
+        .map(|time| time.delta())
+        .unwrap_or_default();
 
     if quit && let Some(exit) = world.resource_mut::<AppExit>() {
         exit.request();

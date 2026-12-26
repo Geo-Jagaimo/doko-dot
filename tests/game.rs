@@ -255,3 +255,17 @@ fn quick_taps_of_quit_keys_request_exit() {
         assert!(app.world().resource::<AppExit>().unwrap().is_requested());
     }
 }
+
+#[test]
+fn the_round_times_out_on_the_600th_100ms_frame() {
+    let mut app = app();
+    start(&mut app);
+    let frame = Duration::from_millis(100);
+    for _ in 0..599 {
+        app.update_with_delta(frame);
+    }
+    assert_eq!(quiz(&app).round().unwrap().outcome(), None);
+    app.update_with_delta(frame);
+    assert_eq!(quiz(&app).round().unwrap().outcome(), Some(Outcome::TimeUp));
+    assert!(screen_text(&app).contains("Time up."));
+}
