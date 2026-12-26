@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use crate::rng::Rng;
 
-pub const ROUND_SECONDS: f32 = 60.0;
+pub const ROUND_DURATION: Duration = Duration::from_secs(60);
 pub const CHOICE_COUNT: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,7 +17,7 @@ pub struct Round {
     answer: usize,
     choices: [usize; CHOICE_COUNT],
     land_count: usize,
-    elapsed: f32,
+    elapsed: Duration,
     outcome: Option<Outcome>,
 }
 
@@ -37,7 +39,7 @@ impl Round {
             answer,
             choices,
             land_count: land_counts[answer],
-            elapsed: 0.0,
+            elapsed: Duration::ZERO,
             outcome: None,
         }
     }
@@ -54,24 +56,28 @@ impl Round {
         self.outcome
     }
 
-    pub fn remaining(&self) -> f32 {
-        (ROUND_SECONDS - self.elapsed).max(0.0)
+    pub fn remaining(&self) -> Duration {
+        ROUND_DURATION - self.elapsed
+    }
+
+    pub fn remaining_seconds_ceil(&self) -> u32 {
+        let remaining = self.remaining();
+        remaining.as_secs() as u32 + u32::from(remaining.subsec_nanos() != 0)
     }
 
     pub fn revealed(&self) -> usize {
         if self.outcome.is_some() {
             return self.land_count;
         }
-        let shown = (self.elapsed / ROUND_SECONDS * self.land_count as f32).floor() as usize;
-        shown.min(self.land_count)
+        (self.elapsed.as_nanos() * self.land_count as u128 / ROUND_DURATION.as_nanos()) as usize
     }
 
-    pub fn advance(&mut self, seconds: f32) {
+    pub fn advance(&mut self, delta: Duration) {
         if self.outcome.is_some() {
             return;
         }
-        self.elapsed = (self.elapsed + seconds).min(ROUND_SECONDS);
-        if self.elapsed >= ROUND_SECONDS {
+        self.elapsed = self.elapsed.saturating_add(delta).min(ROUND_DURATION);
+        if self.elapsed >= ROUND_DURATION {
             self.outcome = Some(Outcome::TimeUp);
         }
     }
@@ -83,7 +89,7 @@ impl Round {
         let outcome = if self.choices[choice] == self.answer {
             Outcome::Correct {
                 // 残り 1 秒未満で正解しても 0 点にならないよう、切り上げる
-                score: self.remaining().ceil() as u32,
+                score: self.remaining_seconds_ceil(),
             }
         } else {
             Outcome::Wrong { chosen: choice }
@@ -117,12 +123,12 @@ mod tests {
     fn the_whole_shape_appears_in_exactly_60_seconds() {
         let mut round = Round::new(&[120; 4], &mut Rng::new(3));
         let land = round.land_count;
-        round.advance(30.0);
+        round.advance(Duration::from_secs(30));
         assert_eq!(round.revealed(), land / 2);
-        round.advance(29.9);
+        round.advance(Duration::from_secs(30) - Duration::from_nanos(1));
         assert!(round.revealed() < land);
         assert_eq!(round.outcome(), None);
-        round.advance(0.1);
+        round.advance(Duration::from_nanos(1));
         assert_eq!(round.revealed(), land);
         assert_eq!(round.outcome(), Some(Outcome::TimeUp));
     }
@@ -135,7 +141,7 @@ mod tests {
             .iter()
             .position(|c| *c == round.answer())
             .unwrap();
-        round.advance(17.5);
+        round.advance(Duration::from_millis(17_500));
         assert_eq!(round.choose(correct), Some(Outcome::Correct { score: 43 }));
         assert_eq!(round.revealed(), round.land_count);
     }
@@ -150,7 +156,7 @@ mod tests {
             .unwrap();
         assert_eq!(round.choose(wrong), Some(Outcome::Wrong { chosen: wrong }));
         assert_eq!(round.choose(0), None);
-        round.advance(100.0);
+        round.advance(Duration::from_secs(100));
         assert_eq!(round.outcome(), Some(Outcome::Wrong { chosen: wrong }));
     }
 }
