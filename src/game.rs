@@ -141,14 +141,12 @@ impl Plugin for DokoDotPlugin {
                 quiz.round = Some(Round::new(&quiz.land_counts, &mut quiz.rng));
             }
         });
-        app.add_systems(ScheduleStage::Update, |world: &mut World| {
-            play(world);
-            draw(world);
-        });
+        app.add_systems(ScheduleStage::Update, play);
+        app.add_systems(ScheduleStage::Update, draw);
     }
 }
 
-fn play(world: &mut World) {
+fn play(world: &mut SystemContext<'_>) {
     let Some(input) = world.resource::<KeyboardInput>() else {
         return;
     };
@@ -156,9 +154,19 @@ fn play(world: &mut World) {
         || input.just_pressed(Key::Char('q'))
         || input.just_pressed(Key::Escape);
     let enter = input.just_pressed(Key::Enter);
-    let chosen = ['1', '2', '3', '4']
-        .iter()
-        .position(|key| input.just_pressed(Key::Char(*key)));
+    let mut chosen = None;
+    if let Some(mut reader) = world.message_reader::<InputEvent>() {
+        for event in reader.read() {
+            if let InputEvent::Keyboard(KeyboardEvent {
+                key: Key::Char(key @ '1'..='4'),
+                state: ButtonState::Pressed,
+                ..
+            }) = event
+            {
+                chosen.get_or_insert((*key as usize) - ('1' as usize));
+            }
+        }
+    }
     let delta = world
         .resource::<Time>()
         .map_or(0.0, |time| time.delta().as_secs_f32());
@@ -167,10 +175,10 @@ fn play(world: &mut World) {
         exit.request();
         return;
     }
-    let Some(screen) = world.resource::<State<Screen>>().map(|state| *state.get()) else {
+    let Some(state) = world.resource_mut::<State<Screen>>() else {
         return;
     };
-    let next = match screen {
+    let next = match *state.get() {
         Screen::Title => enter.then_some(Screen::Playing),
         Screen::Result => enter.then_some(Screen::Title),
         Screen::Playing => world
@@ -184,9 +192,7 @@ fn play(world: &mut World) {
                 round.outcome().map(|_| Screen::Result)
             }),
     };
-    if let Some(next) = next
-        && let Some(state) = world.resource_mut::<State<Screen>>()
-    {
+    if let Some(next) = next {
         state.set(next);
     }
 }

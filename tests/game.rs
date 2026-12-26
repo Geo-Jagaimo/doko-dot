@@ -26,6 +26,16 @@ fn tick(app: &mut App, seconds: f32) {
     app.update_with_delta(Duration::from_secs_f32(seconds));
 }
 
+fn send_key(app: &mut App, key: Key, state: ButtonState) {
+    app.world_mut()
+        .send_message(InputEvent::Keyboard(KeyboardEvent {
+            key,
+            key_code: None,
+            modifiers: KeyboardModifiers::default(),
+            state,
+        }));
+}
+
 fn press(app: &mut App, key: Key) {
     press_with_delta(app, key, 0.0);
 }
@@ -35,13 +45,7 @@ fn press_with_delta(app: &mut App, key: Key, seconds: f32) {
         (ButtonState::Pressed, seconds),
         (ButtonState::Released, 0.0),
     ] {
-        app.world_mut()
-            .send_message(InputEvent::Keyboard(KeyboardEvent {
-                key,
-                key_code: None,
-                modifiers: KeyboardModifiers::default(),
-                state,
-            }));
+        send_key(app, key, state);
         tick(app, delta);
     }
 }
@@ -201,4 +205,21 @@ fn q_quits() {
     let mut app = app();
     press(&mut app, Key::Char('q'));
     assert!(app.world().resource::<AppExit>().unwrap().is_requested());
+}
+
+#[test]
+fn the_first_answer_in_a_frame_wins() {
+    let mut app = app();
+    start(&mut app);
+    let round = quiz(&app).round().unwrap();
+    let expected = if round.choices()[3] == round.answer() {
+        Outcome::Correct { score: 60 }
+    } else {
+        Outcome::Wrong { chosen: 3 }
+    };
+    for key in ['4', '1'] {
+        send_key(&mut app, Key::Char(key), ButtonState::Pressed);
+    }
+    tick(&mut app, 0.0);
+    assert_eq!(quiz(&app).round().unwrap().outcome(), Some(expected));
 }
