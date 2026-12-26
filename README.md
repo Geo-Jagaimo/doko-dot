@@ -17,15 +17,28 @@ to resume.
 ## Rules
 
 - A random prefecture's mainland appears from the top, one cell at a time.
-- The shape is complete after 60 seconds.
-- Answer once with keys 1–4.
-- Score = seconds left, rounded up. A wrong answer or a timeout scores 0.
+- Press `1`–`4` before the 60-second timer expires. Only your first answer counts.
+- For a correct answer, your score is the number of seconds left, rounded up.
+  For example, you earn 3 points with 2.3 seconds left.
+- A wrong answer or a timeout scores 0.
+- The round ends as soon as you answer or time runs out. The game then shows
+  the full silhouette and the correct answer.
 
 ## Controls
 
-- `Enter`: start / back to the title
-- `1`–`4`: answer
-- `q` / `Esc`: quit
+- Press `Enter` on the title screen to start or on the results screen to return to the title.
+- Press `1`–`4` to choose an answer.
+- Press `q` or `Esc` to quit, even when the game is paused.
+
+## Editing the maps
+
+Each file in `data/shapes/` represents one prefecture. Use `#` for land and
+`.` for sea. Keep all rows the same width, include at least one land cell,
+and stay within **30 columns × 15 rows**.
+
+The maps are embedded at compile time. Run `cargo run --release` after editing
+them. If a map exceeds the limit, the game reports the file name and dimensions
+at startup and exits.
 
 ---
 
