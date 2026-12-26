@@ -280,7 +280,12 @@ fn draw(world: &mut World) {
         }
     }
 
-    set_text(world, header_left, " doko-dot", ACCENT);
+    set_text(
+        world,
+        header_left,
+        concat!(" doko-dot v", env!("CARGO_PKG_VERSION")),
+        ACCENT,
+    );
     set_text(world, header_right, &lines.header, lines.header_color);
     set_text(world, footer, &lines.footer, QUIET);
     for (index, entity) in panel.into_iter().enumerate() {
