@@ -223,3 +223,35 @@ fn the_first_answer_in_a_frame_wins() {
     tick(&mut app, 0.0);
     assert_eq!(quiz(&app).round().unwrap().outcome(), Some(expected));
 }
+
+fn tap(app: &mut App, key: Key) {
+    send_key(app, key, ButtonState::Pressed);
+    send_key(app, key, ButtonState::Released);
+    tick(app, 0.0);
+    tick(app, 0.0);
+}
+
+#[test]
+fn quick_taps_start_answer_and_return_to_title() {
+    let mut app = app();
+    tap(&mut app, Key::Enter);
+    assert_eq!(screen(&app), Screen::Playing);
+    let key = key_for(&app, true);
+    tap(&mut app, key);
+    assert_eq!(screen(&app), Screen::Result);
+    assert_eq!(
+        quiz(&app).round().unwrap().outcome(),
+        Some(Outcome::Correct { score: 60 })
+    );
+    tap(&mut app, Key::Enter);
+    assert_eq!(screen(&app), Screen::Title);
+}
+
+#[test]
+fn quick_taps_of_quit_keys_request_exit() {
+    for key in [Key::Char('q'), Key::Escape] {
+        let mut app = app();
+        tap(&mut app, key);
+        assert!(app.world().resource::<AppExit>().unwrap().is_requested());
+    }
+}

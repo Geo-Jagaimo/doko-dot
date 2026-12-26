@@ -147,23 +147,27 @@ impl Plugin for DokoDotPlugin {
 }
 
 fn play(world: &mut SystemContext<'_>) {
-    let Some(input) = world.resource::<KeyboardInput>() else {
-        return;
-    };
-    let quit = input.quit_requested()
-        || input.just_pressed(Key::Char('q'))
-        || input.just_pressed(Key::Escape);
-    let enter = input.just_pressed(Key::Enter);
+    let mut quit = false;
+    let mut enter = false;
     let mut chosen = None;
+    // 同じフレームでキーが離されても、押された順に入力を拾う。
     if let Some(mut reader) = world.message_reader::<InputEvent>() {
         for event in reader.read() {
-            if let InputEvent::Keyboard(KeyboardEvent {
-                key: Key::Char(key @ '1'..='4'),
-                state: ButtonState::Pressed,
-                ..
-            }) = event
-            {
-                chosen.get_or_insert((*key as usize) - ('1' as usize));
+            match event {
+                InputEvent::Quit => quit = true,
+                InputEvent::Keyboard(KeyboardEvent {
+                    key,
+                    state: ButtonState::Pressed,
+                    ..
+                }) => match key {
+                    Key::Char('q') | Key::Escape => quit = true,
+                    Key::Enter => enter = true,
+                    Key::Char(digit @ '1'..='4') if chosen.is_none() => {
+                        chosen = Some(usize::from(*digit as u8 - b'1'));
+                    }
+                    _ => {}
+                },
+                _ => {}
             }
         }
     }
