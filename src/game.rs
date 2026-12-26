@@ -57,12 +57,28 @@ pub struct DokoDotPlugin {
     pub seed: u64,
 }
 
-fn viewport(screen: Size) -> Rect {
+const NOTICE_LAYER: Layer = Layer(1);
+
+fn fits(screen: Size) -> bool {
+    screen.width >= CONTENT_SIZE.width && screen.height >= CONTENT_SIZE.height
+}
+
+fn game_camera(screen: Size) -> Camera {
+    if !fits(screen) {
+        return Camera {
+            target_rect: Rect::new(Vec2i::new(0, 0), screen),
+            layer: [NOTICE_LAYER].into(),
+            ..Camera::default()
+        };
+    }
     let origin = Vec2i::new(
         i32::from(screen.width.saturating_sub(CONTENT_SIZE.width) / 2),
         i32::from(screen.height.saturating_sub(CONTENT_SIZE.height) / 2),
     );
-    Rect::new(origin, CONTENT_SIZE)
+    Camera {
+        target_rect: Rect::new(origin, CONTENT_SIZE),
+        ..Camera::default()
+    }
 }
 
 struct View {
@@ -85,14 +101,15 @@ impl Plugin for DokoDotPlugin {
             .map(|prefecture| prefecture.shape.land_count())
             .collect();
         let world = app.world_mut();
-        let camera = spawn_at(
-            world,
-            Vec2i::new(0, 0),
-            Camera {
-                target_rect: viewport(self.screen),
-                ..Camera::default()
-            },
-        );
+        let camera = spawn_at(world, Vec2i::new(0, 0), game_camera(self.screen));
+        let mut notice = TextSprite::new(&format!(
+            "{}x{} required - resize terminal or press q to quit",
+            CONTENT_SIZE.width, CONTENT_SIZE.height
+        ));
+        notice.layer = NOTICE_LAYER;
+        notice.foreground_color = ACCENT;
+        notice.update_cells_cache();
+        spawn_at(world, Vec2i::new(0, 0), notice);
         spawn_at(world, Vec2i::new(FRAME_AT.0, FRAME_AT.1), frame_sprite());
         let shape = spawn_at(
             world,
@@ -176,8 +193,15 @@ fn play(world: &mut SystemContext<'_>) {
             }
         }
     }
+    if quit && let Some(exit) = world.resource_mut::<AppExit>() {
+        exit.request();
+        return;
+    }
+    let Some(view) = world.resource_mut::<View>() else {
+        return;
+    };
+    let was_paused = !fits(view.screen);
     if let Some(screen) = resize
-        && let Some(view) = world.resource_mut::<View>()
         && view.screen != screen
     {
         view.screen = screen;
@@ -185,18 +209,17 @@ fn play(world: &mut SystemContext<'_>) {
             *output = OutputFrame::new(screen);
         }
         if let Some(camera) = world.query_mut::<&mut Camera>().get_mut(view.camera) {
-            camera.target_rect = viewport(screen);
+            *camera = game_camera(screen);
         }
+    }
+    if !fits(view.screen) || was_paused {
+        return;
     }
     let delta = world
         .resource::<Time>()
         .map(|time| time.delta())
         .unwrap_or_default();
 
-    if quit && let Some(exit) = world.resource_mut::<AppExit>() {
-        exit.request();
-        return;
-    }
     let Some(state) = world.resource_mut::<State<Screen>>() else {
         return;
     };

@@ -10,6 +10,10 @@ Requires a terminal of at least 66 × 22 characters with 24-bit color.
 cargo run --release
 ```
 
+The game stays centered when you resize the terminal. If the terminal shrinks
+below 66 × 22, the timer pauses and only quit keys work. Enlarge the terminal
+to resume.
+
 ## Rules
 
 - A random prefecture's mainland appears from the top, one cell at a time.

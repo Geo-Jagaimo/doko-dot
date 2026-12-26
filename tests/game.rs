@@ -311,3 +311,34 @@ fn resizing_recenters_the_game_without_resetting_the_round() {
     assert_eq!(screen_text(&app), original);
     assert_eq!(painted_cells(&app), painted);
 }
+
+#[test]
+fn an_undersized_terminal_pauses_the_round_until_it_fits_again() {
+    let mut app = app();
+    start(&mut app);
+    tick(&mut app, 10.0);
+    let original = screen_text(&app);
+    for size in [Size::new(65, 22), Size::new(66, 21)] {
+        resize(&mut app, size);
+        let text = screen_text(&app);
+        assert!(text.contains("66x22"));
+        assert!(!text.contains("doko-dot"));
+        assert_eq!(painted_cells(&app), 0);
+        press(&mut app, Key::Char('1'));
+        tick(&mut app, 60.0);
+    }
+    resize(&mut app, CONTENT_SIZE);
+    assert_eq!(screen_text(&app), original);
+    tick(&mut app, 1.0);
+    assert!(screen_text(&app).contains("Time 49 s"));
+}
+
+#[test]
+fn a_tiny_terminal_still_allows_quitting() {
+    let mut app = app();
+    resize(&mut app, Size::new(1, 1));
+    tap(&mut app, Key::Enter);
+    assert_eq!(screen(&app), Screen::Title);
+    tap(&mut app, Key::Escape);
+    assert!(app.world().resource::<AppExit>().unwrap().is_requested());
+}
