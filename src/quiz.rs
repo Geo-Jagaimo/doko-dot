@@ -56,8 +56,13 @@ impl Round {
         self.outcome
     }
 
-    pub fn remaining(&self) -> f32 {
-        (ROUND_DURATION - self.elapsed).as_secs_f32()
+    pub fn remaining(&self) -> Duration {
+        ROUND_DURATION - self.elapsed
+    }
+
+    pub fn remaining_seconds_ceil(&self) -> u32 {
+        let remaining = self.remaining();
+        remaining.as_secs() as u32 + u32::from(remaining.subsec_nanos() != 0)
     }
 
     pub fn revealed(&self) -> usize {
@@ -84,7 +89,7 @@ impl Round {
         let outcome = if self.choices[choice] == self.answer {
             Outcome::Correct {
                 // 残り 1 秒未満で正解しても 0 点にならないよう、切り上げる
-                score: self.remaining().ceil() as u32,
+                score: self.remaining_seconds_ceil(),
             }
         } else {
             Outcome::Wrong { chosen: choice }

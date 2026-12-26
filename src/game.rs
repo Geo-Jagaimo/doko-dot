@@ -303,7 +303,7 @@ fn round_lines(quiz: &Quiz, round: &Round) -> Lines {
     let answer = name(round.answer());
     let (header, header_color, footer) = match outcome {
         None => (
-            format!("Time {:>2} s", round.remaining().ceil() as u32),
+            format!("Time {:>2} s", round.remaining_seconds_ceil()),
             Color::Default,
             " 1-4: answer   q: quit",
         ),

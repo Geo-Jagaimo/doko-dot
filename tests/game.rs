@@ -269,3 +269,17 @@ fn the_round_times_out_on_the_600th_100ms_frame() {
     assert_eq!(quiz(&app).round().unwrap().outcome(), Some(Outcome::TimeUp));
     assert!(screen_text(&app).contains("Time up."));
 }
+
+#[test]
+fn the_display_and_score_round_up_even_one_nanosecond_over_a_second() {
+    let mut app = app();
+    start(&mut app);
+    app.update_with_delta(Duration::from_secs(59) - Duration::from_nanos(1));
+    assert!(screen_text(&app).contains("Time  2 s"));
+    let key = key_for(&app, true);
+    press(&mut app, key);
+    assert_eq!(
+        quiz(&app).round().unwrap().outcome(),
+        Some(Outcome::Correct { score: 2 })
+    );
+}
