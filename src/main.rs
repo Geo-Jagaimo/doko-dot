@@ -37,6 +37,10 @@ fn main() -> ExitCode {
             clock.0 = Instant::now();
         }
     });
+    if let Some(error) = app.world().resource::<doko_dot::data::DataError>() {
+        eprintln!("同梱の都道府県データを読み込めません。{error}");
+        return ExitCode::FAILURE;
+    }
     app.run();
     ExitCode::SUCCESS
 }

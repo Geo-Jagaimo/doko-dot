@@ -91,7 +91,16 @@ struct View {
 
 impl Plugin for DokoDotPlugin {
     fn build(&self, app: &mut App) {
-        let prefectures = data::load().expect("同梱の都道府県データが読めない");
+        let prefectures = match data::load() {
+            Ok(prefectures) => prefectures,
+            Err(error) => {
+                app.insert_resource(error);
+                if let Some(exit) = app.world_mut().resource_mut::<AppExit>() {
+                    exit.request();
+                }
+                return;
+            }
+        };
         let land_counts = prefectures
             .iter()
             .map(|prefecture| prefecture.shape.land_count())
