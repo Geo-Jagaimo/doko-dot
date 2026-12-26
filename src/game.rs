@@ -177,10 +177,10 @@ fn play(world: &mut World) {
             .resource_mut::<Quiz>()
             .and_then(|quiz| quiz.round.as_mut())
             .and_then(|round| {
+                round.advance(delta);
                 if let Some(choice) = chosen {
                     round.choose(choice);
                 }
-                round.advance(delta);
                 round.outcome().map(|_| Screen::Result)
             }),
     };
