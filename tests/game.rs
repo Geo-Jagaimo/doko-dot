@@ -27,7 +27,14 @@ fn tick(app: &mut App, seconds: f32) {
 }
 
 fn press(app: &mut App, key: Key) {
-    for state in [ButtonState::Pressed, ButtonState::Released] {
+    press_with_delta(app, key, 0.0);
+}
+
+fn press_with_delta(app: &mut App, key: Key, seconds: f32) {
+    for (state, delta) in [
+        (ButtonState::Pressed, seconds),
+        (ButtonState::Released, 0.0),
+    ] {
         app.world_mut()
             .send_message(InputEvent::Keyboard(KeyboardEvent {
                 key,
@@ -35,7 +42,7 @@ fn press(app: &mut App, key: Key) {
                 modifiers: KeyboardModifiers::default(),
                 state,
             }));
-        tick(app, 0.0);
+        tick(app, delta);
     }
 }
 
@@ -127,6 +134,26 @@ fn the_shape_appears_from_the_top_over_60_seconds() {
     assert_eq!(screen(&app), Screen::Result);
     assert_eq!(painted_cells(&app), land);
     assert!(screen_text(&app).contains("Time up."));
+}
+
+#[test]
+fn a_correct_answer_counts_only_before_the_deadline() {
+    for (delta, expected) in [
+        (0.125, Outcome::Correct { score: 1 }),
+        (0.25, Outcome::TimeUp),
+        (0.375, Outcome::TimeUp),
+    ] {
+        let mut app = app();
+        start(&mut app);
+        tick(&mut app, 59.75);
+        let key = key_for(&app, true);
+        press_with_delta(&mut app, key, delta);
+        assert_eq!(
+            quiz(&app).round().unwrap().outcome(),
+            Some(expected),
+            "delta={delta}"
+        );
+    }
 }
 
 #[test]
