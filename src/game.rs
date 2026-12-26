@@ -249,27 +249,32 @@ fn draw(world: &mut World) {
     let Some(quiz) = world.resource::<Quiz>() else {
         return;
     };
-    let round = quiz.round.clone();
-    let lines = match (&round, screen) {
-        (Some(round), Screen::Playing | Screen::Result) => round_lines(quiz, round),
-        _ => title_lines(),
-    };
-    let shape = round.as_ref().map(|round| {
-        let key = (round.answer(), round.revealed(), round.outcome().is_some());
-        (key, shape_cells(&quiz.prefectures[round.answer()], round))
-    });
-
     let Some(view) = world.resource::<View>() else {
         return;
     };
-    let (header_left, header_right, footer, panel, shape_entity, drawn) = (
-        view.header_left,
-        view.header_right,
-        view.footer,
-        view.panel.clone(),
-        view.shape,
-        view.drawn,
-    );
+    let round = quiz.round.as_ref();
+    let lines = match (round, screen) {
+        (Some(round), Screen::Playing | Screen::Result) => round_lines(quiz, round),
+        _ => title_lines(),
+    };
+    let key = round.map(|round| (round.answer(), round.revealed(), round.outcome().is_some()));
+    let header_left = view.header_left;
+    let header_right = view.header_right;
+    let footer = view.footer;
+    let panel = view.panel.clone();
+    if key != view.drawn {
+        let cells = match round {
+            Some(round) => shape_cells(&quiz.prefectures[round.answer()], round),
+            None => empty_shape(),
+        };
+        if let Some(sprite) = world.get_mut::<CellsSprite>(view.shape) {
+            sprite.cells = cells;
+            if let Some(view) = world.resource_mut::<View>() {
+                view.drawn = key;
+            }
+        }
+    }
+
     set_text(world, header_left, " doko-dot", ACCENT);
     set_text(world, header_right, &lines.header, lines.header_color);
     set_text(world, footer, &lines.footer, QUIET);
@@ -280,16 +285,6 @@ fn draw(world: &mut World) {
             .cloned()
             .unwrap_or((String::new(), Color::Default));
         set_text(world, entity, &text, color);
-    }
-
-    let (key, cells) = shape.unzip();
-    if key != drawn {
-        if let Some(sprite) = world.get_mut::<CellsSprite>(shape_entity) {
-            sprite.cells = cells.unwrap_or_else(empty_shape);
-        }
-        if let Some(view) = world.resource_mut::<View>() {
-            view.drawn = key;
-        }
     }
 }
 
