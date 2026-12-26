@@ -1,15 +1,11 @@
 use clione::clione_render::Camera;
 use clione::prelude::*;
 
-use crate::data::{self, Prefecture};
+use crate::data::{self, Prefecture, SHAPE_COLS, SHAPE_ROWS};
 use crate::quiz::{Outcome, Round};
 use crate::rng::Rng;
 
 pub const CONTENT_SIZE: Size = Size::new(66, 22);
-
-// QGIS で書き出した形の上限（横 30 × 縦 15）と合わせる
-const SHAPE_COLS: usize = 30;
-const SHAPE_ROWS: usize = 15;
 
 const FRAME_AT: (i32, i32) = (0, 2);
 const PANEL_COL: i32 = 35;
@@ -95,7 +91,16 @@ struct View {
 
 impl Plugin for DokoDotPlugin {
     fn build(&self, app: &mut App) {
-        let prefectures = data::load().expect("同梱の都道府県データが読めない");
+        let prefectures = match data::load() {
+            Ok(prefectures) => prefectures,
+            Err(error) => {
+                app.insert_resource(error);
+                if let Some(exit) = app.world_mut().resource_mut::<AppExit>() {
+                    exit.request();
+                }
+                return;
+            }
+        };
         let land_counts = prefectures
             .iter()
             .map(|prefecture| prefecture.shape.land_count())
