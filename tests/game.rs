@@ -283,3 +283,62 @@ fn the_display_and_score_round_up_even_one_nanosecond_over_a_second() {
         Some(Outcome::Correct { score: 2 })
     );
 }
+
+fn resize(app: &mut App, size: Size) {
+    app.world_mut().send_message(InputEvent::Resize(size));
+    tick(app, 0.0);
+    assert_eq!(
+        app.world().resource::<OutputFrame>().unwrap().frame.size(),
+        size
+    );
+}
+
+#[test]
+fn resizing_recenters_the_game_without_resetting_the_round() {
+    let mut app = app();
+    start(&mut app);
+    tick(&mut app, 30.0);
+    let original = screen_text(&app);
+    let painted = painted_cells(&app);
+    app.world_mut()
+        .send_message(InputEvent::Resize(Size::new(100, 40)));
+    resize(&mut app, Size::new(81, 27));
+    let text = screen_text(&app);
+    assert!(text.lines().nth(2).unwrap().starts_with("        doko-dot"));
+    assert!(text.lines().nth(4).unwrap().starts_with("       +---"));
+    assert_eq!(painted_cells(&app), painted);
+    resize(&mut app, CONTENT_SIZE);
+    assert_eq!(screen_text(&app), original);
+    assert_eq!(painted_cells(&app), painted);
+}
+
+#[test]
+fn an_undersized_terminal_pauses_the_round_until_it_fits_again() {
+    let mut app = app();
+    start(&mut app);
+    tick(&mut app, 10.0);
+    let original = screen_text(&app);
+    for size in [Size::new(65, 22), Size::new(66, 21)] {
+        resize(&mut app, size);
+        let text = screen_text(&app);
+        assert!(text.contains("66x22"));
+        assert!(!text.contains("doko-dot"));
+        assert_eq!(painted_cells(&app), 0);
+        press(&mut app, Key::Char('1'));
+        tick(&mut app, 60.0);
+    }
+    resize(&mut app, CONTENT_SIZE);
+    assert_eq!(screen_text(&app), original);
+    tick(&mut app, 1.0);
+    assert!(screen_text(&app).contains("Time 49 s"));
+}
+
+#[test]
+fn a_tiny_terminal_still_allows_quitting() {
+    let mut app = app();
+    resize(&mut app, Size::new(1, 1));
+    tap(&mut app, Key::Enter);
+    assert_eq!(screen(&app), Screen::Title);
+    tap(&mut app, Key::Escape);
+    assert!(app.world().resource::<AppExit>().unwrap().is_requested());
+}
