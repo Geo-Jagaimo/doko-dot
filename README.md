@@ -2,9 +2,36 @@
 
 Guess the Japanese prefecture from its silhouette as it appears in your terminal, row by row.
 
-## Run
+## Play the game
 
-Requires a terminal of at least 66 × 22 characters with 24-bit color.
+Use a terminal with 24-bit color and at least 66 columns and 22 rows.
+
+### Download a binary
+
+Starting with 0.3.0, choose an archive from [GitHub Releases](https://github.com/Geo-Jagaimo/doko-dot/releases).
+Look for the filename ending that matches your computer. The maps are included.
+You do not need Rust to run a binary.
+
+| Platform | Filename ending |
+| --- | --- |
+| macOS, Apple silicon | `aarch64-apple-darwin.tar.gz` |
+| macOS, Intel | `x86_64-apple-darwin.tar.gz` |
+| Linux, x86-64 (built on Ubuntu 24.04) | `x86_64-unknown-linux-gnu.tar.gz` |
+| Windows, x64 | `x86_64-pc-windows-msvc.zip` |
+
+To check the download, compare the SHA-256 hash of the archive with its entry
+in `SHA256SUMS` on the same release. Replace `FILE` with the archive filename.
+Use `shasum -a 256 FILE` on macOS, `sha256sum FILE` on Linux, or
+`Get-FileHash FILE -Algorithm SHA256` in PowerShell.
+
+Extract the archive and open a terminal in the folder containing the executable.
+Run `./doko-dot` on macOS or Linux, or `.\doko-dot.exe` in PowerShell.
+The binaries are unsigned. If your system blocks a download, you can build from source.
+
+### Build from source
+
+Install [Rust using rustup](https://rustup.rs/), then run this command from the
+repository root. The project selects its Rust toolchain via `rust-toolchain.toml`.
 
 ```sh
 cargo run --release
