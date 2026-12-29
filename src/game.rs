@@ -7,9 +7,8 @@ use crate::rng::Rng;
 
 pub const CONTENT_SIZE: Size = Size::new(66, 22);
 
-// 枠の中心を固定し、地図のセル数を変えずに端末の文字比率に合わせる。
-const FRAME_CENTER: (i32, i32) = (18, 10);
-const PANEL_COL: i32 = 37;
+const FRAME_AT: (i32, i32) = (0, 2);
+const PANEL_COL: i32 = 35;
 const PANEL_FIRST_ROW: i32 = 3;
 const PANEL_ROWS: usize = 12;
 
@@ -81,7 +80,6 @@ fn game_camera(screen: Size) -> Camera {
 struct View {
     camera: Entity,
     screen: Size,
-    frame: Entity,
     shape: Entity,
     header_left: Entity,
     header_right: Entity,
@@ -117,11 +115,10 @@ impl Plugin for DokoDotPlugin {
         notice.foreground_color = ACCENT;
         notice.update_cells_cache();
         spawn_at(world, Vec2i::new(0, 0), notice);
-        let center = Vec2i::new(FRAME_CENTER.0, FRAME_CENTER.1);
-        let frame = spawn_at(world, center, frame_sprite(terminal_frame_size()));
+        spawn_at(world, Vec2i::new(FRAME_AT.0, FRAME_AT.1), frame_sprite());
         let shape = spawn_at(
             world,
-            center - Vec2i::new(SHAPE_COLS as i32 / 2, SHAPE_ROWS as i32 / 2),
+            Vec2i::new(FRAME_AT.0 + 1, FRAME_AT.1 + 1),
             CellsSprite {
                 cells: vec![Cell::new(' ').background(SEA); SHAPE_COLS * SHAPE_ROWS],
                 size: Size::new(SHAPE_COLS as u16, SHAPE_ROWS as u16),
@@ -143,7 +140,6 @@ impl Plugin for DokoDotPlugin {
         world.insert_resource(View {
             camera,
             screen: self.screen,
-            frame,
             shape,
             header_left,
             header_right,
@@ -210,14 +206,6 @@ fn play(world: &mut SystemContext<'_>) {
         return;
     };
     let was_paused = !fits(view.screen);
-    if resize.is_some() {
-        let size = terminal_frame_size();
-        if let Some(frame) = world.query_mut::<&mut CellsSprite>().get_mut(view.frame)
-            && frame.size != size
-        {
-            *frame = frame_sprite(size);
-        }
-    }
     if let Some(screen) = resize
         && view.screen != screen
     {
@@ -417,48 +405,26 @@ fn empty_shape() -> Vec<Cell> {
     vec![Cell::new(' ').background(SEA); SHAPE_COLS * SHAPE_ROWS]
 }
 
-fn terminal_frame_size() -> Size {
-    let ratio = crossterm::terminal::window_size()
-        .ok()
-        .filter(|w| w.width > 0 && w.height > 0 && w.rows > 0 && w.columns > 0)
-        .map_or(2.0, |w| {
-            (f64::from(w.height) / f64::from(w.rows)) / (f64::from(w.width) / f64::from(w.columns))
-        });
-    frame_size(ratio)
-}
-
-fn frame_size(cell_height_over_width: f64) -> Size {
-    // 左右・上下の余白を対称にし、説明欄とフッターに収まる候補から選ぶ。
-    let mut best = Size::new(34, 17);
-    let mut error = f64::INFINITY;
-    for height in [17, 19] {
-        for width in [32, 34, 36] {
-            let ratio = f64::from(width) / f64::from(height);
-            let diff = (ratio - cell_height_over_width).abs();
-            if diff < error {
-                error = diff;
-                best = Size::new(width, height);
-            }
-        }
-    }
-    best
-}
-
-fn frame_sprite(size: Size) -> CellsSprite {
-    let (width, height) = (size.width, size.height);
-    let side = (width - SHAPE_COLS as u16).min(4) / 2;
+fn frame_sprite() -> CellsSprite {
+    let (width, height) = (SHAPE_COLS + 2, SHAPE_ROWS + 2);
     let cells = (0..height)
         .flat_map(|y| (0..width).map(move |x| (x, y)))
         .map(|(x, y)| {
-            let edge = x < side || x >= width - side || y == 0 || y == height - 1;
-            Cell::new(' ').background(if edge { FRAME } else { SEA })
+            let edge_x = x == 0 || x == width - 1;
+            let edge_y = y == 0 || y == height - 1;
+            match (edge_x, edge_y) {
+                (true, true) => Cell::new('+').foreground(FRAME),
+                (false, true) => Cell::new('-').foreground(FRAME),
+                (true, false) => Cell::new('|').foreground(FRAME),
+                (false, false) => Cell::transparent(),
+            }
         })
         .collect();
     CellsSprite {
         cells,
-        size,
+        size: Size::new(width as u16, height as u16),
         priority: 0,
-        center: Vec2::new(f32::from(width / 2), f32::from(height / 2)),
+        center: Vec2::new(0.0, 0.0),
         layer: Layer(0),
         active: true,
     }
@@ -502,14 +468,6 @@ mod tests {
 
     thread_local! {
         pub(super) static SHAPE_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    }
-
-    #[test]
-    fn frame_tracks_terminal_cell_proportions() {
-        assert_eq!(frame_size(2.0), Size::new(34, 17));
-        assert_eq!(frame_size(1.8), Size::new(34, 19));
-        assert_eq!(frame_size(1.0), Size::new(32, 19));
-        assert_eq!(frame_size(3.0), Size::new(36, 17));
     }
 
     #[test]

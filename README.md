@@ -37,13 +37,6 @@ repository root. The project selects its Rust toolchain via `rust-toolchain.toml
 cargo run --release
 ```
 
-### Terminal size
-
-The map uses a 30 × 15 grid. The border adjusts to look square using the
-terminal’s reported cell dimensions. When pixel dimensions are unavailable,
-the game assumes cells are twice as tall as they are wide. The exact shape
-depends on the font and the space available.
-
 The game stays centered when you resize the terminal. If the terminal shrinks
 below 66 × 22, the timer pauses and only quit keys work. Enlarge the terminal
 to resume.

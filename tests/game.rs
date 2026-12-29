@@ -313,21 +313,7 @@ fn resizing_recenters_the_game_without_resetting_the_round() {
     resize(&mut app, Size::new(81, 27));
     let text = screen_text(&app);
     assert!(text.lines().nth(2).unwrap().starts_with("        doko-dot"));
-    let frame = &app.world().resource::<OutputFrame>().unwrap().frame;
-    let border = Color::Rgb {
-        r: 110,
-        g: 120,
-        b: 140,
-    };
-    let border_points: Vec<_> = frame
-        .iter()
-        .filter(|(_, cell)| cell.background == border)
-        .map(|(point, _)| point)
-        .collect();
-    let first = border_points.first().unwrap();
-    let last = border_points.last().unwrap();
-    assert_eq!(first.x + last.x, 2 * (7 + 18) - 1);
-    assert_eq!(first.y + last.y, 2 * (2 + 10));
+    assert!(text.lines().nth(4).unwrap().starts_with("       +---"));
     assert_eq!(painted_cells(&app), painted);
     resize(&mut app, CONTENT_SIZE);
     assert_eq!(screen_text(&app), original);
