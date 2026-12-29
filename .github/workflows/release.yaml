@@ -1,0 +1,59 @@
+name: Release binaries
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Test and build
+        run: |
+          cargo test --locked
+          cargo build --release --locked
+        shell: bash
+      - name: Package binary, README and license
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python .github/package.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: doko-dot-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: doko-dot-*
+          merge-multiple: true
+          path: dist
+      - name: Attach archives and checksums to the published release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+          gh release upload "$RELEASE_TAG" *.tar.gz *.zip SHA256SUMS --repo "$GITHUB_REPOSITORY"
