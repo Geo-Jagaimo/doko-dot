@@ -6,6 +6,8 @@
    → Run workflow** and select the release branch. A manual run only creates
    workflow artifacts. Download the artifacts, extract the inner archives,
    and test startup, answering, resizing, and quitting on each supported platform.
+   The Apple silicon binary is cross-compiled on the Intel macOS runner, which
+   cannot run it, so this manual test is its only check before release.
 3. Merge the release PR after CI passes. Check the push run on `main` and
    confirm the commit you want to tag.
 4. In **Releases → Draft a new release**, create a tag matching the package

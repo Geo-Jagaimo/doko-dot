@@ -13,8 +13,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2022]
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          # GitHub's arm64 macOS runners (macos-15, macos-26) are short of
+          # capacity and cancel queued jobs, so the Intel runner cross-compiles
+          # the Apple silicon binary. It cannot run arm64 code: the tests in
+          # this entry cover the x86_64 host only.
+          - os: macos-15-intel
+            target: aarch64-apple-darwin
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,10 +36,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Install the Rust toolchain and target
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+        shell: bash
       - name: Test and build
         run: |
           cargo test --locked
-          cargo build --release --locked
+          cargo build --release --locked --target "$TARGET"
         shell: bash
       - name: Package binary, README and license
         env:
@@ -33,7 +52,7 @@ jobs:
         run: python .github/package.py
       - uses: actions/upload-artifact@v7
         with:
-          name: doko-dot-${{ matrix.os }}
+          name: doko-dot-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
